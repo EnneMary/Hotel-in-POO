@@ -2,9 +2,11 @@
 import tkinter as tk
 from dados.Banco import Banco
 from modelo.hospede import Hospede
+from tkinter import messagebox
+
 
 def Voltar(tela, telaInicial):
-    tela.destroy()
+    tela.pack_forget()
     telaInicial.pack(fill="both", expand=True)
 
 def telacadastro(janela, tela, banco):
@@ -49,7 +51,21 @@ def telacadastro(janela, tela, banco):
     voltar = tk.Button(telaCadastro, text="Voltar", command=lambda: Voltar(telaCadastro, tela), bg="#f7ecde", font=('Arial', '10', 'bold'), padx=20, pady=10)
     voltar.place(relx=0.5, rely=0.9, anchor="center")
 
-
+def Telaconsultas(janela, tela, banco):
+    tela.pack_forget()
+    telaConsulta = tk.Frame(janela, bg="#4b3c29")
+    telaConsulta.pack(fill="both", expand=True)
+    entrada = tk.Entry(janela,font=("Arial", 14),width=25)
+    entrada.pack(pady=10)
+    texto = tk.Label(telaConsulta, text="Cadastro do hospede", bg="#4b3c29", font=('Arial', '15', 'italic', 'bold'), fg="#f7ecde", padx=20, pady=10)
+    
+    texto = entrada.get()
+    texto.place(relx=0.5, rely=0.1, anchor="s")
+    if texto.strip() == "":
+        messagebox.showwarning("Aviso", "Digite algo para pesquisar!")
+   # else:
+      #resultado.config(text=f"Você pesquisou: {texto}")
+    
 def BHospede(janela, MenuPrincipal, banco):
     janela.title("Hotel - Hospede")
     janela.geometry("600x400")
@@ -68,11 +84,11 @@ def BHospede(janela, MenuPrincipal, banco):
     botao_cadastrar = tk.Button(menu_branco, text="Cadastrar Hospede", command=lambda: telacadastro(janela, tela2, banco), bg="#f7ecde", font=('Arial', '10', 'bold'), padx=20, pady=20)
     botao_cadastrar.place(relx=0.1, rely=0.3, anchor="w")
 
-    botao_consultar = tk.Button(menu_branco, text="Consultar Hospedes", bg="#f7ecde", font=('Arial', '10', 'bold'), padx=20, pady=20)
+    botao_consultar = tk.Button(menu_branco, text="Consultar Hospedes", bg="#f7ecde", font=('Arial', '10', 'bold'),command=lambda: Telaconsultas(janela, tela2, banco), padx=20, pady=20)
     botao_consultar.place(relx=0.1, rely=0.5, anchor="w")
 
     botao_apagar = tk.Button(menu_branco, text="Apagar Hospede", bg="#f7ecde", font=('Arial', '10', 'bold'), padx=20, pady=20)
     botao_apagar.place(relx=0.1, rely=0.7, anchor="w")
 
-    voltar = tk.Button(menu_branco, text="Voltar", command=lambda: Voltar(tela2, tela1), bg="#f7ecde", font=('Arial', '10', 'bold'), padx=20, pady=10)
+    voltar = tk.Button(menu_branco, text="Voltar", command=lambda: Voltar(tela2, MenuPrincipal), bg="#f7ecde", font=('Arial', '10', 'bold'), padx=20, pady=10)
     voltar.place(relx=0.1, rely=0.9, anchor="w")

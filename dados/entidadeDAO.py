@@ -89,18 +89,11 @@ class EntidadeDAO:
 
 
 
-    def carregar(self, tipo_classe) -> list:
-        conjunto_alvo = self.descobreEntidade(tipo_classe)
+    def carregar(self):
+       if len(self.entidades) == 0:
+        return []
 
-        if conjunto_alvo is None:
-            return []
-
-        arrayorganizado = []
-
-        for item in conjunto_alvo:
-         arrayorganizado.append(item)
-
-        return arrayorganizado
+       return sorted(self.entidades, key=lambda entidade: entidade.id)
 
  
 

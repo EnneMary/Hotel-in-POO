@@ -2,7 +2,7 @@
 import tkinter as tk
 from dados.Banco import Banco
 from modelo.hospede import Hospede
-from tkinter import messagebox
+from tkinter import ttk
 
 
 def Voltar(tela, telaInicial):
@@ -51,20 +51,60 @@ def telacadastro(janela, tela, banco):
     voltar = tk.Button(telaCadastro, text="Voltar", command=lambda: Voltar(telaCadastro, tela), bg="#f7ecde", font=('Arial', '10', 'bold'), padx=20, pady=10)
     voltar.place(relx=0.5, rely=0.9, anchor="center")
 
+
 def Telaconsultas(janela, tela, banco):
     tela.pack_forget()
+
     telaConsulta = tk.Frame(janela, bg="#4b3c29")
     telaConsulta.pack(fill="both", expand=True)
-    entrada = tk.Entry(janela,font=("Arial", 14),width=25)
+
+    # Título
+    textoCadastro = tk.Label(telaConsulta,text="Consulta de hóspedes",bg="#4b3c29",font=('Arial', 15, 'italic', 'bold'),fg="#f7ecde",padx=20,pady=10)
+    textoCadastro.pack(pady=15)
+
+    # Campo de pesquisa
+    entrada = tk.Entry(telaConsulta,font=("Arial", 14),width=25)
     entrada.pack(pady=10)
-    texto = tk.Label(telaConsulta, text="Cadastro do hospede", bg="#4b3c29", font=('Arial', '15', 'italic', 'bold'), fg="#f7ecde", padx=20, pady=10)
-    
-    texto = entrada.get()
-    texto.place(relx=0.5, rely=0.1, anchor="s")
-    if texto.strip() == "":
-        messagebox.showwarning("Aviso", "Digite algo para pesquisar!")
-   # else:
-      #resultado.config(text=f"Você pesquisou: {texto}")
+
+    # Tabela
+    tabela = ttk.Treeview(telaConsulta,columns=("id", "nome", "cpf", "idade"), show="headings")
+
+    tabela.heading("id", text="ID")
+    tabela.heading("nome", text="Nome")
+    tabela.heading("cpf", text="CPF")
+    tabela.heading("idade", text="Idade")
+
+    tabela.pack(fill="both", expand=True, padx=20, pady=20)
+
+    # Função para pesquisar
+    def pesquisar():
+        termo = entrada.get().strip().lower()
+
+        # Limpa a tabela
+        for item in tabela.get_children():
+            tabela.delete(item)
+
+        # Carrega os hóspedes
+        hospedes = banco.hospedes.carregar()
+
+        # Filtra os hóspedes
+        for hospede in hospedes:
+
+            if (termo in hospede.nome.lower()
+                or termo in hospede.cpf.lower()):
+
+                tabela.insert("","end",values=(hospede.id,hospede.nome,hospede.cpf,hospede.idade))
+
+    # Botão de pesquisa
+    botaoEnvio = tk.Button(telaConsulta,text="Pesquisar",font=("Arial", 12),command=pesquisar)
+    botaoEnvio.pack(pady=10)
+
+    # Mostra todos os hóspedes inicialmente
+    hospedes = banco.hospedes.carregar()
+
+    for hospede in hospedes:
+        tabela.insert("","end",values=(hospede.id,hospede.nome,hospede.cpf,hospede.idade ))
+
     
 def BHospede(janela, MenuPrincipal, banco):
     janela.title("Hotel - Hospede")

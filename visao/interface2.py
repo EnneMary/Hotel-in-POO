@@ -1,5 +1,5 @@
 import tkinter as tk
-from visao import menuhospede
+from visao import menuhospede, menuquarto
 from dados.Banco import Banco
 
 banco = Banco()
@@ -15,15 +15,7 @@ def BHospede():
     menuhospede.MenuHospede(janela, tela1, banco)
 
 def BQuarto():
-    tela1.pack_forget()
-    tela3 = tk.Frame(janela, bg="#4b3c29")
-    tela3.pack(fill="both", expand= True)
-    menu_branco = tk.Frame(tela3,bg="#f7ecde") #width = largura
-    menu_branco.place(relx=0, rely=0, width=150, relwidth=0.1, relheight=1, anchor="nw")
-
-    tk.Button(menu_branco, text="Cadastrar Quarto").pack()
-    tk.Button(menu_branco, text="Consultar Quartos").pack()
-    tk.Button(menu_branco, text="Voltar", command=lambda: Voltar(tela=tela3)).pack()
+    menuquarto.MenuQuarto(janela, tela1, banco)
 
 def BReserva():
     tela1.pack_forget()

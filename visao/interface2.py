@@ -12,7 +12,7 @@ def Voltar(tela):
     tela1.pack(fill="both", expand=True)
 
 def BHospede():
-    menuhospede.BHospede(janela, tela1, banco)
+    menuhospede.MenuHospede(janela, tela1, banco)
 
 def BQuarto():
     tela1.pack_forget()

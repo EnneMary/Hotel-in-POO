@@ -6,10 +6,12 @@ from modelo.reserva import Reserva
 
 class EntidadeDAO:
     #O init é criado assim que vc cria um entidadeDAO
-    def __init__(self, classe, arquivo):
+    def __init__(self, classe, arquivo, dao_hospedes=None, dao_quartos=None):
       self.classe = classe
       self.arquivo = arquivo
       self.entidades = set()
+      self.dao_hospedes = dao_hospedes
+      self.dao_quartos = dao_quartos
 
       self.recuperar()
       #Assim que vc cria um entidade dao, como no banco, ele pede a classe e o arquivo da entidade
@@ -106,11 +108,11 @@ class EntidadeDAO:
                     f"HOSPEDE;{h.id};{h.nome};{h.cpf};{h.idade}\n")
             
             if self.classe == Quarto:
-             for quarto in self.quartos:
+             for quarto in self.entidades:
                 arquivo.write(f"QUARTO;{quarto.id};{quarto.tipo};{quarto.preco};{quarto.ocupado}\n")
 
-            if self.classe == Quarto:
-             for reserva in self.reservas:
+            if self.classe == Reserva:
+             for reserva in self.entidades:
 
                 itens = []
 
@@ -160,7 +162,7 @@ class EntidadeDAO:
 
                     quarto_existente = None
 
-                    for q in self.quartos:
+                    for q in self.entidades:
                         if q.id == id_quarto:
                             quarto_existente = q
                             break
@@ -173,11 +175,11 @@ class EntidadeDAO:
 
                         q = Quarto(id_quarto=id_quarto, preco=preco, ocupado=ocupado, tipo=tipo_quarto)
 
-                        self.quartos.add(q)
+                        self.entidades.add(q)
 
                 elif self.classe == Reserva:
 
-                    if len(dados) < 4:
+                    if len(dados) < 4 or self.dao_hospedes is None or self.dao_quartos is None:
                         continue
 
                     id_reserva = int(dados[1])
@@ -187,7 +189,7 @@ class EntidadeDAO:
                     
                     reserva_existente = None
 
-                    for r in self.reservas:
+                    for r in self.entidades:
                         if r.id == id_reserva:
                             reserva_existente = r
                             break
@@ -197,7 +199,7 @@ class EntidadeDAO:
                     
                     hospede_obj = None
 
-                    for h in self.hospedes:
+                    for h in self.dao_hospedes.entidades:
                         if h.id == id_hospede:
                             hospede_obj = h
                             break
@@ -223,7 +225,7 @@ class EntidadeDAO:
 
                             quarto_obj = None
 
-                            for q in self.quartos:
+                            for q in self.dao_quartos.entidades:
                                 if q.id == id_quarto:
                                     quarto_obj = q
                                     break
@@ -235,4 +237,4 @@ class EntidadeDAO:
                             reserva_obj.adicionarQuarto(quarto_obj,dias)
 
                     
-                    self.reservas.add(reserva_obj)
+                    self.entidades.add(reserva_obj)

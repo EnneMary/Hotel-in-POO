@@ -1,7 +1,7 @@
 import tkinter as tk
 import customtkinter as ctk
 from dados.Banco import Banco
-from tkinter import ttk
+from tkinter import ttk, messagebox
 from modelo.quarto import Quarto
 
 def Voltar(tela, telaInicial):
@@ -11,24 +11,24 @@ def Voltar(tela, telaInicial):
 def telacadastro(janela, tela, banco):
     tela.pack_forget()
 
-    telaCadastro = ctk.CTkFrame(janela, corner_radius=15, fg_color="#ffffff", width=350, height=400)
+    telaCadastro = ctk.CTkFrame(janela, corner_radius=15, fg_color="#ffffff", width=440, height=400)
     telaCadastro.pack(expand=True, padx=30, pady=30)
     telaCadastro.pack_propagate(False)
 
     texto = ctk.CTkLabel(telaCadastro, text="Cadastro Quartos", font=("Arial", 20, "bold"), text_color="#4b3c29", pady=10)
-    texto.place(relx=0.5, rely=0.1, anchor="s")
+    texto.place(relx=0.5, rely=0.14, anchor="center")
 
     textoNumero = ctk.CTkLabel(telaCadastro, text="Número do quarto:", font=("Arial", 11, "bold"), text_color="#4b3c29")
-    textoNumero.place(relx=0.2, rely=0.3, anchor="w")
+    textoNumero.place(relx=0.10, rely=0.32, anchor="w")
 
-    inputNumero = ctk.CTkEntry(telaCadastro, corner_radius=2)
-    inputNumero.place(relx=0.50, rely=0.27)
+    inputNumero = ctk.CTkEntry(telaCadastro, corner_radius=8, width=150, placeholder_text="Ex: 11, 31, 61")
+    inputNumero.place(relx=0.54, rely=0.32, anchor="w")
 
     textoOcupado = ctk.CTkLabel(telaCadastro, text="Ocupado (True/False):", font=("Arial", 11, "bold"), text_color="#4b3c29")
-    textoOcupado.place(relx=0.2, rely=0.42, anchor="w")
+    textoOcupado.place(relx=0.10, rely=0.45, anchor="w")
 
-    inputOcupado = ctk.CTkEntry(telaCadastro, corner_radius=2)
-    inputOcupado.place(relx=0.50, rely=0.39)
+    inputOcupado = ctk.CTkEntry(telaCadastro, corner_radius=8, width=150,placeholder_text="False")
+    inputOcupado.place(relx=0.54, rely=0.45, anchor="w")
 
     def cadastrar():
         numero = int(inputNumero.get().strip())
@@ -106,7 +106,7 @@ def MenuQuarto(janela, MenuPrincipal, banco):
         quarto = banco.quartos.buscar(id_quarto)
         if quarto:
             quarto.ocupado = not quarto.ocupado
-            banco.quartos.atualizar(id_quarto, quarto)
+            banco.quartos.persistir()
             pesquisar()
 
     def apagar():
@@ -114,8 +114,11 @@ def MenuQuarto(janela, MenuPrincipal, banco):
         if not selecionado:
             return
         id_quarto = int(tabela.item(selecionado[0], "values")[0])
-        banco.quartos.apagar(Quarto, id_quarto)
-        pesquisar()
+        quarto = banco.quartos.buscar(id_quarto)
+        if quarto:
+            banco.quartos.entidades.remove(quarto)
+            banco.quartos.persistir()
+            pesquisar()
 
     carregar_na_tabela()
 

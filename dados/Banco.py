@@ -9,4 +9,4 @@ class Banco:
     def __init__(self):
         self.hospedes = EntidadeDAO(Hospede,"hospedes.txt")
         self.quartos = EntidadeDAO(Quarto,"quartos.txt")
-        self.reservas = EntidadeDAO(Reserva,"reservas.txt")
+        self.reservas = EntidadeDAO(Reserva,"reservas.txt", self.hospedes, self.quartos)

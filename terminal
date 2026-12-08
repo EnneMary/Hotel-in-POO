@@ -1,0 +1,2 @@
+python -m unittest discover -s testes -v // Roda todos os teste de uma vez
+python -m unittest testes.teste_hospede -v // Roda um especifico

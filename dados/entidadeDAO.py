@@ -1,240 +1,166 @@
-import os 
-from modelo.quarto import Quarto
+import os
+from typing import Generic, TypeVar
+from modelo.entidade import Entidade
 from modelo.hospede import Hospede
+from modelo.quarto import Quarto
 from modelo.reserva import Reserva
+from dados.persistence_exception import PersistenceException
+
+E = TypeVar("E", bound=Entidade)
 
 
-class EntidadeDAO:
-    #O init é criado assim que vc cria um entidadeDAO
-    def __init__(self, classe, arquivo, dao_hospedes=None, dao_quartos=None):
-      self.classe = classe
-      self.arquivo = arquivo
-      self.entidades = set()
-      self.dao_hospedes = dao_hospedes
-      self.dao_quartos = dao_quartos
+class EntidadeDAO(Generic[E]):
+    def __init__(self, classe: type[E], arquivo: str):
+        self.classe: type[E] = classe
+        self.arquivo: str = arquivo
+        self.entidades: set[E] = set()
+        self.recuperar()
 
-      self.recuperar()
-      #Assim que vc cria um entidade dao, como no banco, ele pede a classe e o arquivo da entidade
-      #  e cria um conjunto entidade onde os objetos serão armazenados
+    def _gerar_id(self) -> int:
+        ids_existentes = [ent.id for ent in self.entidades if ent.id is not None]
+        if not ids_existentes:
+            return 1
+        return max(ids_existentes) + 1
 
+    def salvar(self, entidade: E) -> None:
+        if not isinstance(entidade, self.classe):
+            raise PersistenceException( operacao="salvar", problema=f"objeto incompatível com {self.classe.__name__}", valor=entidade)
+        if entidade in self.entidades:
+            raise PersistenceException(operacao="salvar",problema="entidade já existe no conjunto", valor=entidade)
 
-
-    def salvar(self, entidade) -> bool:
-        #Verifica se o id daquele objeto já existe
-        if self.buscar(entidade.id) is not None:
-         return False
-        
-        entidade.id = self.gerarId()
+        if entidade.id is not None:
+            if any(item.id == entidade.id for item in self.entidades):
+                raise PersistenceException(operacao="salvar",problema="já existe uma entidade com esse id ou objeto no conjunto", valor=entidade)
+        else:
+            entidade.id = self._gerar_id()
         self.entidades.add(entidade)
-        self.persistir()
+        try:
+            self.persistir()
+        except Exception as erro:
+            self.entidades.discard(entidade)
+            raise PersistenceException( operacao="salvar", problema=f"erro ao persistir entidade: {erro}", valor=entidade) from erro
 
-        return True
+    def atualizar(self, entidade: E) -> None:
+        if not isinstance(entidade, self.classe) or entidade.id is None:
+            raise PersistenceException(operacao="atualizar", problema="entidade inválida ou sem id para atualização", valor=entidade)
 
+        existente = next((item for item in self.entidades if item.id == entidade.id), None)
+        if existente is None:
+            raise PersistenceException(operacao="atualizar", problema="não existe entidade com o id informado", valor=entidade)
+        self.entidades.remove(existente)
+        self.entidades.add(entidade)
+        try:
+            self.persistir()
+        except Exception as erro:
+            self.entidades.discard(entidade)
+            self.entidades.add(existente)
+            raise PersistenceException(operacao="atualizar", problema=f"erro ao atualizar no arquivo: {erro}",valor=entidade ) from erro
 
-    def gerarId(self):
-     if len(self.entidades) == 0:
-        return 1
+    def apagar(self, id_busca) -> E:
+        existente = next((item for item in self.entidades if item.id == id_busca), None)
+        if existente is None:
+            raise PersistenceException(operacao="apagar", problema="não existe entidade com o id informado para remoção", valor=id_busca)
+        self.entidades.remove(existente)
+        try:
+            self.persistir()
+        except Exception as erro:
+            self.entidades.add(existente)
+            raise PersistenceException(operacao="apagar",problema=f"erro ao remover do arquivo: {erro}",valor=id_busca) from erro
 
-     return max(entidade.id for entidade in self.entidades) + 1
+        return existente
 
+    def buscar(self, id_busca) -> E:
+        existente = next((item for item in self.entidades if item.id == id_busca), None)
+        if existente is None:
+            raise PersistenceException(operacao="carregar um", problema="não foi encontrada entidade com o id informado",valor=id_busca)
+        return existente
 
-    def atualizar(self, id_procurar: int, entidade):
-        conjunto_alvo = self.descobreEntidade(entidade)
+    def carregar(self) -> list[E]:
+        if not self.entidades:
+            raise PersistenceException(operacao="carregar todos", problema="não há entidades cadastradas no conjunto",valor=None)
+        return sorted(self.entidades, key=lambda entidade: entidade.id)
 
-        if conjunto_alvo is None:
-            return False
+    def persistir(self) -> None:
+        try:
+            with open(self.arquivo, "w", encoding="utf-8") as arquivo:
+                if self.classe is Hospede:
+                    for h in sorted(self.entidades, key=lambda item: item.id):
+                        arquivo.write(
+                            f"HOSPEDE;{h.id};{h.nome};{h.cpf};{h.idade}\n"
+                        )
+                elif self.classe is Quarto:
+                    for quarto in sorted(self.entidades, key=lambda item: item.id):
+                        arquivo.write(
+                            f"QUARTO;{quarto.id};{quarto.numero};{quarto.tipo};{quarto.preco};{quarto.ocupado}\n"
+                        )
+                elif self.classe is Reserva:
+                    for reserva in sorted(self.entidades, key=lambda item: item.id):
+                        itens = [
+                            f"{item.id_hospede},{item.numero_quarto},{item.dias}"
+                            for item in reserva.itemreserva
+                        ]
+                        itens_txt = "|".join(itens) if itens else "SEM_ITENS"
+                        arquivo.write(f"RESERVA;{reserva.id};{itens_txt}\n")
+        except OSError as erro:
+            raise PersistenceException(operacao="persistir", problema=f"falha ao gravar arquivo '{self.arquivo}': {erro}", valor=None) from erro
 
-        entidade_anterior = None
-
-        for item in conjunto_alvo:
-            if getattr(item, "id", None) == id_procurar:
-                entidade_anterior = item
-                break
-
-        if entidade_anterior is None:
-            return False
-
-        conjunto_alvo.remove(entidade_anterior)
-        conjunto_alvo.add(entidade)
-
-        self.persistir()
-
-        return True
-
-    def buscar(self, id_busca):
-     for item in self.entidades:
-        if item.id == id_busca:
-            return item
-
-     return None
-
-    def apagar(self, tipo_classe, id_busca):
-        conjunto_alvo = self.descobreEntidade(tipo_classe)
-
-        if conjunto_alvo is None:
-            return None
-
-        remover_elemento = None
-
-        for item in conjunto_alvo:
-            if item.id == id_busca:
-                remover_elemento = item
-                break
-
-        if remover_elemento is None:
-            return None
-
-        conjunto_alvo.remove(remover_elemento)
-        self.persistir()
-
-        return remover_elemento
-
-
-
-    def carregar(self):
-       if len(self.entidades) == 0:
-        return []
-
-       return sorted(self.entidades, key=lambda entidade: entidade.id)
-
- 
-
-    def persistir(self):
-        with open(self.arquivo, "w", encoding="utf-8") as arquivo:
-
-            if self.classe == Hospede:
-             for h in self.entidades:
-                arquivo.write(
-                    f"HOSPEDE;{h.id};{h.nome};{h.cpf};{h.idade}\n")
-            
-            if self.classe == Quarto:
-             for quarto in self.entidades:
-                arquivo.write(f"QUARTO;{quarto.id};{quarto.tipo};{quarto.preco};{quarto.ocupado}\n")
-
-            if self.classe == Reserva:
-             for reserva in self.entidades:
-
-                itens = []
-
-                for item in reserva.itemreserva:
-                    itens.append(f"{item.quarto.id},{item.dias}")
-
-                if len(itens) == 0:
-                    itens_txt = "SEM_ITENS"
-                else:
-                    itens_txt = "|".join(itens)
-
-                arquivo.write(f"RESERVA;{reserva.id};{reserva.hospede.id};{itens_txt}\n")
-
-    def recuperar(self):
-
+    def recuperar(self) -> None:
         if not os.path.exists(self.arquivo):
             return
 
-        with open(self.arquivo,"r",encoding="utf-8") as arquivo:
-
-            for linha in arquivo:
-                linha = linha.strip()
-                if not linha:
-                    continue
-                dados = linha.split(";")
-                if self.classe == Hospede:
-                    if len(dados) < 5:
+        self.entidades.clear()
+        try:
+            with open(self.arquivo, "r", encoding="utf-8") as arquivo:
+                for linha in arquivo:
+                    linha = linha.strip()
+                    if not linha:
                         continue
-                    id_hospede = int(dados[1])
-                    hospede_existente = None
-                    for h in self.entidades:
-                        if h.id == id_hospede:
-                            hospede_existente = h
-                            break
+                    dados = linha.split(";")
 
-                    if hospede_existente is None:
-
-                        h = Hospede(id_hospede,str(dados[2]),str(dados[3]),int(dados[4]))
+                    if self.classe is Hospede:
+                        if len(dados) < 5:
+                            continue
+                        id_hospede = int(dados[1])
+                        if any(h.id == id_hospede for h in self.entidades):
+                            continue
+                        h = Hospede(id_hospede, str(dados[2]), str(dados[3]), int(dados[4]))
                         self.entidades.add(h)
 
-                elif self.classe == Quarto:
-
-                    if len(dados) < 5:
-                        continue
-
-                    id_quarto = int(dados[1])
-
-                    quarto_existente = None
-
-                    for q in self.entidades:
-                        if q.id == id_quarto:
-                            quarto_existente = q
-                            break
-
-                    if quarto_existente is None:
-
-                        tipo_quarto = str(dados[2])
-                        preco = float(dados[3])
-                        ocupado = dados[4] == "True"
-
-                        q = Quarto(id_quarto=id_quarto, preco=preco, ocupado=ocupado, tipo=tipo_quarto)
-
+                    elif self.classe is Quarto:
+                        if len(dados) < 6:
+                            continue
+                        id_quarto = int(dados[1])
+                        if any(q.id == id_quarto for q in self.entidades):
+                            continue
+                        numero = int(dados[2])
+                        tipo_quarto = str(dados[3])
+                        preco_atual = float(dados[4])
+                        ocupado_atual = dados[5] == "True"
+                        q = Quarto(
+                            id_quarto=id_quarto,
+                            numero=numero,
+                            tipo=tipo_quarto,
+                            preco=preco_atual,
+                            ocupado=ocupado_atual,
+                        )
                         self.entidades.add(q)
 
-                elif self.classe == Reserva:
-
-                    if len(dados) < 4 or self.dao_hospedes is None or self.dao_quartos is None:
-                        continue
-
-                    id_reserva = int(dados[1])
-                    id_hospede = int(dados[2])
-                    itens_txt = dados[3]
-
-                    
-                    reserva_existente = None
-
-                    for r in self.entidades:
-                        if r.id == id_reserva:
-                            reserva_existente = r
-                            break
-
-                    if reserva_existente is not None:
-                        continue
-                    
-                    hospede_obj = None
-
-                    for h in self.dao_hospedes.entidades:
-                        if h.id == id_hospede:
-                            hospede_obj = h
-                            break
-
-                    if hospede_obj is None:
-                        continue
-
-                    reserva_obj = Reserva(id_reserva, hospede_obj)
-
-                    if itens_txt != "SEM_ITENS":
-
-                        pares = itens_txt.split("|")
-
-                        for par in pares:
-
-                            partes = par.split(",")
-
-                            if len(partes) != 2:
-                                continue
-
-                            id_quarto = int(partes[0])
-                            dias = int(partes[1])
-
-                            quarto_obj = None
-
-                            for q in self.dao_quartos.entidades:
-                                if q.id == id_quarto:
-                                    quarto_obj = q
-                                    break
-
-                            if quarto_obj is None:
-                                continue
-
-                            
-                            reserva_obj.adicionarQuarto(quarto_obj,dias)
-
-                    
-                    self.entidades.add(reserva_obj)
+                    elif self.classe is Reserva:
+                        if len(dados) < 3:
+                            continue
+                        id_reserva = int(dados[1])
+                        if any(r.id == id_reserva for r in self.entidades):
+                            continue
+                        itens_txt = dados[2]
+                        reserva_obj = Reserva(id_reserva)
+                        if itens_txt != "SEM_ITENS":
+                            for par in itens_txt.split("|"):
+                                partes = par.split(",")
+                                if len(partes) != 3:
+                                    continue
+                                reserva_obj.adicionarQuarto(
+                                    int(partes[0]), int(partes[1]), int(partes[2])
+                                )
+                        self.entidades.add(reserva_obj)
+        except (OSError, ValueError) as erro:
+            raise PersistenceException(operacao="carregar todos",problema=f"falha ao recuperar arquivo '{self.arquivo}': {erro}", valor=None) from erro

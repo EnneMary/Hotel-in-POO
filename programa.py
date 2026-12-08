@@ -1,9 +1,4 @@
-from visao.interface import Interface
+from visao.interface2 import TelaPrincipal
 
-class main:
-    Interface.menu()
-
-
-
-
-
+if __name__ == "__main__":
+    TelaPrincipal()

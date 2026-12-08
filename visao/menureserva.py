@@ -1,8 +1,34 @@
 import tkinter as tk
-import customtkinter as ctk
-from dados.Banco import Banco
 from tkinter import ttk, messagebox
+import customtkinter as ctk
 from modelo.reserva import Reserva
+from dados.persistence_exception import PersistenceException
+
+
+def _chave_ordenacao(valor: str):
+    texto = str(valor).strip()
+    try:
+        return (0, float(texto.replace("R$", "").replace(",", ".").strip()))
+    except ValueError:
+        return (1, texto.lower())
+
+
+def _habilitar_ordenacao(tabela: ttk.Treeview, colunas: tuple[str, ...]):
+    estados = {col: False for col in colunas}
+
+    def ordenar(col: str):
+        reverso = estados[col]
+        itens = [(tabela.set(item, col), item) for item in tabela.get_children("")]
+        itens.sort(key=lambda par: _chave_ordenacao(par[0]), reverse=reverso)
+
+        for indice, (_, item) in enumerate(itens):
+            tabela.move(item, "", indice)
+
+        estados[col] = not reverso
+
+    for col in colunas:
+        tabela.heading(col, command=lambda c=col: ordenar(c))
+
 
 def Voltar(tela, telaInicial, ao_voltar=None):
     tela.pack_forget()
@@ -45,38 +71,47 @@ def telacadastro(janela, tela, banco, ao_voltar=None):
             id_quarto = int(inputQuarto.get().strip())
             dias = int(inputDias.get().strip())
         except ValueError:
-            messagebox.showerror("Erro", "Preencha todos os campos com números válidos.")
+            messagebox.showerror("Erro", "Preencha todos os campos com números inteiros válidos.")
             return
 
         if dias <= 0:
             messagebox.showwarning("Aviso", "A quantidade de dias deve ser maior que zero.")
             return
 
-        hospede = banco.hospedes.buscar(id_hospede)
-        if hospede is None:
+        try:
+            hospede = banco.hospedes.buscar(id_hospede)
+        except PersistenceException:
             messagebox.showwarning("Aviso", f"Hóspede com ID {id_hospede} não encontrado.")
             return
 
-        quarto = banco.quartos.buscar(id_quarto)
-        if quarto is None:
+        try:
+            quarto = banco.quartos.buscar(id_quarto)
+        except PersistenceException:
             messagebox.showwarning("Aviso", f"Quarto com ID {id_quarto} não encontrado.")
             return
 
         if quarto.ocupado:
-            messagebox.showwarning("Aviso", f"O quarto {id_quarto} já está ocupado.")
+            messagebox.showwarning("Aviso", f"O quarto {quarto.numero} já está ocupado.")
             return
 
-        novaReserva = Reserva(None, hospede)
-        novaReserva.adicionarQuarto(quarto, dias)
+        estado_anterior_quarto = quarto.ocupado
+        try:
+            novaReserva = Reserva(None)
+            novaReserva.adicionarQuarto(hospede.id, quarto.numero, dias)
 
-        # Marca o quarto como ocupado e salva no arquivo de quartos
-        quarto.ocupado = True
-        banco.quartos.persistir()
+            quarto.ocupado = True
+            banco.quartos.atualizar(quarto)
+            banco.reservas.salvar(novaReserva)
+        except PersistenceException as erro:
+            quarto.ocupado = estado_anterior_quarto
+            try:
+                banco.quartos.atualizar(quarto)
+            except PersistenceException:
+                pass
+            messagebox.showerror("Erro", f"Não foi possível concluir a reserva: {erro}")
+            return
 
-        # Salva a reserva
-        banco.reservas.salvar(novaReserva)
         messagebox.showinfo("Sucesso", f"Reserva cadastrada para {hospede.nome}!")
-
         inputHospede.delete(0, "end")
         inputQuarto.delete(0, "end")
         inputDias.delete(0, "end")
@@ -84,7 +119,7 @@ def telacadastro(janela, tela, banco, ao_voltar=None):
     cadastro = tk.Button(telaCadastro, text="Cadastrar", font=("Arial", 10, "bold"), command=cadastrar, bg="#f7ecde", padx=20, pady=10)
     cadastro.place(relx=0.5, rely=0.72, anchor="center")
 
-    voltar = tk.Button(telaCadastro, text="Voltar", command=lambda: Voltar(telaCadastro, tela, ao_voltar), bg="#f7ecde", font=('Arial', '10', 'bold'), padx=20, pady=10)
+    voltar = tk.Button(telaCadastro, text="Voltar", command=lambda: Voltar(telaCadastro, tela, ao_voltar), bg="#f7ecde", font=("Arial", 10, "bold"), padx=20, pady=10)
     voltar.place(relx=0.5, rely=0.88, anchor="center")
 
 
@@ -113,11 +148,13 @@ def MenuReserva(janela, MenuPrincipal, banco):
 
     entrada = ctk.CTkEntry(FramePesquisa, placeholder_text="Digite ID ou nome do hóspede...", width=300, height=35)
     entrada.pack(pady=5)
+    entrada.bind("<Return>", lambda event: pesquisar())
 
     FrameTabela = ctk.CTkFrame(FramePesquisa, fg_color="transparent")
     FrameTabela.pack(fill="both", expand=True, padx=20, pady=15)
 
-    tabela = ttk.Treeview(FrameTabela, columns=("id", "hospede", "quartos", "dias", "total"), show="headings", height=10)
+    colunas = ("id", "hospede", "quartos", "dias", "total")
+    tabela = ttk.Treeview(FrameTabela, columns=colunas, show="headings", height=10)
     tabela.heading("id", text="ID")
     tabela.heading("hospede", text="Hóspede")
     tabela.heading("quartos", text="Quarto(s)")
@@ -130,68 +167,159 @@ def MenuReserva(janela, MenuPrincipal, banco):
     tabela.column("dias", width=70, anchor="center")
     tabela.column("total", width=100, anchor="center")
     tabela.pack(fill="both", expand=True)
+    _habilitar_ordenacao(tabela, colunas)
 
-    def carregar_na_tabela(termo=""):
+    def pesquisar():
         for item in tabela.get_children():
             tabela.delete(item)
 
-        reservas = banco.reservas.carregar()
-        for reserva in reservas:
-            ids_quartos = ", ".join(str(item.quarto.id) for item in reserva.itemreserva)
-            total_diarias = sum(item.dias for item in reserva.itemreserva)
-            preco_total = reserva.calcularprecoTotal()
+        termo = entrada.get().strip().lower()
+        try:
+            reservas = banco.reservas.carregar()
+        except PersistenceException:
+            return
 
-            if (
-                termo in str(reserva.id).lower()
-                or termo in reserva.hospede.nome.lower()
-                or termo in ids_quartos.lower()
-            ):
+        for reserva in reservas:
+            nomes_hospedes = []
+            quartos_nums = []
+
+            for item in reserva.itemreserva:
+                try:
+                    hospede = banco.hospedes.buscar(item.id_hospede)
+                    if hospede.nome not in nomes_hospedes:
+                        nomes_hospedes.append(hospede.nome)
+                except PersistenceException:
+                    rotulo_id = f"ID {item.id_hospede}"
+                    if rotulo_id not in nomes_hospedes:
+                        nomes_hospedes.append(rotulo_id)
+
+                quartos_nums.append(str(item.numero_quarto))
+
+            nome_hospede = ", ".join(nomes_hospedes)
+            numeros_quartos = ", ".join(quartos_nums)
+            dias = reserva.calcularTotalDiarias()
+
+            try:
+                total = reserva.calcularPrecoTotal(banco.quartos)
+            except PersistenceException:
+                total = 0.0
+
+            if termo in str(reserva.id).lower() or termo in nome_hospede.lower():
                 tabela.insert(
                     "",
                     "end",
-                    values=(reserva.id, reserva.hospede.nome, ids_quartos, total_diarias, f"R$ {preco_total:.2f}")
+                    values=(reserva.id, nome_hospede, numeros_quartos, dias, f"R$ {total:.2f}"),
                 )
-
-    def pesquisar():
-        carregar_na_tabela(entrada.get().strip().lower())
 
     def atualizar():
         selecionado = tabela.selection()
         if not selecionado:
+            messagebox.showwarning("Aviso", "Selecione uma reserva!")
             return
-        id_reserva = int(tabela.item(selecionado[0], "values")[0])
-        reserva = banco.reservas.buscar(id_reserva)
-        if reserva and reserva.itemreserva:
-            # Adiciona +1 diária ao primeiro quarto da reserva ao clicar em Atualizar
+
+        try:
+            id_reserva = int(tabela.item(selecionado[0], "values")[0])
+            reserva = banco.reservas.buscar(id_reserva)
+            if not reserva.itemreserva:
+                messagebox.showwarning("Aviso", "Essa reserva não possui itens para atualizar.")
+                return
+
             reserva.itemreserva[0].dias += 1
-            banco.reservas.persistir()
+            banco.reservas.atualizar(reserva)
+            messagebox.showinfo("Sucesso", "Reserva atualizada (+1 diária)!")
             pesquisar()
+        except (ValueError, PersistenceException) as erro:
+            messagebox.showerror("Erro", str(erro))
 
     def apagar():
         selecionado = tabela.selection()
         if not selecionado:
+            messagebox.showwarning("Aviso", "Selecione uma reserva!")
             return
-        id_reserva = int(tabela.item(selecionado[0], "values")[0])
-        reserva = banco.reservas.buscar(id_reserva)
-        if reserva:
-            # Libera os quartos vinculados a esta reserva
+
+        if not messagebox.askyesno("Confirmação", "Deseja realmente apagar esta reserva?"):
+            return
+
+        try:
+            id_reserva = int(tabela.item(selecionado[0], "values")[0])
+            reserva = banco.reservas.buscar(id_reserva)
+
+            try:
+                quartos_cadastrados = banco.quartos.carregar()
+            except PersistenceException:
+                quartos_cadastrados = []
+
             for item in reserva.itemreserva:
-                item.quarto.ocupado = False
-            banco.quartos.persistir()
+                for quarto in quartos_cadastrados:
+                    if quarto.numero == item.numero_quarto:
+                        quarto.ocupado = False
+                        banco.quartos.atualizar(quarto)
+                        break
 
-            banco.reservas.entidades.remove(reserva)
-            banco.reservas.persistir()
+            banco.reservas.apagar(id_reserva)
+            messagebox.showinfo("Sucesso", "Reserva apagada!")
             pesquisar()
+        except (ValueError, PersistenceException) as erro:
+            messagebox.showerror("Erro", str(erro))
 
-    carregar_na_tabela()
+    pesquisar()
 
-    botaoCadastrar = ctk.CTkButton(FrameBotoes, text="Cadastrar", width=145, height=38, corner_radius=8, fg_color="#4b3c29", hover_color="#72583d", command=lambda: telacadastro(janela, telaPrincipal, banco, carregar_na_tabela))
+    botaoCadastrar = ctk.CTkButton(
+        FrameBotoes,
+        text="Cadastrar",
+        width=145,
+        height=38,
+        corner_radius=8,
+        fg_color="#4b3c29",
+        hover_color="#72583d",
+        command=lambda: telacadastro(janela, telaPrincipal, banco, pesquisar),
+    )
     botaoCadastrar.pack(side="top", pady=8)
-    botaoPesquisar = ctk.CTkButton(FrameBotoes, text="Pesquisar", width=145, height=38, corner_radius=8, fg_color="#4b3c29", hover_color="#72583d", command=pesquisar)
+
+    botaoPesquisar = ctk.CTkButton(
+        FrameBotoes,
+        text="Pesquisar",
+        width=145,
+        height=38,
+        corner_radius=8,
+        fg_color="#4b3c29",
+        hover_color="#72583d",
+        command=pesquisar,
+    )
     botaoPesquisar.pack(side="top", pady=8)
-    botaoAtualizar = ctk.CTkButton(FrameBotoes, text="Atualizar", width=145, height=38, corner_radius=8, fg_color="#4b3c29", hover_color="#72583d", command=atualizar)
+
+    botaoAtualizar = ctk.CTkButton(
+        FrameBotoes,
+        text="Atualizar",
+        width=145,
+        height=38,
+        corner_radius=8,
+        fg_color="#4b3c29",
+        hover_color="#72583d",
+        command=atualizar,
+    )
     botaoAtualizar.pack(side="top", pady=8)
-    botaoApagar = ctk.CTkButton(FrameBotoes, text="Apagar", width=145, height=38, corner_radius=8, fg_color="#4b3c29", hover_color="#72583d", command=apagar)
+
+    botaoApagar = ctk.CTkButton(
+        FrameBotoes,
+        text="Apagar",
+        width=145,
+        height=38,
+        corner_radius=8,
+        fg_color="#4b3c29",
+        hover_color="#72583d",
+        command=apagar,
+    )
     botaoApagar.pack(side="top", pady=8)
-    voltar = ctk.CTkButton(FrameBotoes, text="Voltar", width=140, height=35, corner_radius=8, fg_color="#72583d", hover_color="#4b3c29", command=lambda: Voltar(telaPrincipal, MenuPrincipal))
+
+    voltar = ctk.CTkButton(
+        FrameBotoes,
+        text="Voltar",
+        width=140,
+        height=35,
+        corner_radius=8,
+        fg_color="#72583d",
+        hover_color="#4b3c29",
+        command=lambda: Voltar(telaPrincipal, MenuPrincipal),
+    )
     voltar.pack(side="top", pady=5)

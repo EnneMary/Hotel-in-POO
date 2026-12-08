@@ -1,0 +1,3 @@
+﻿customtkinter
+Apagar essa linha e digitar no terminal -> pip install -r requerimento.txt
+

@@ -1,31 +1,34 @@
-from modelo.entidade import Entidade
-from modelo.quarto import Quarto
-from modelo.hospede import Hospede
-from modelo.itemreserva import itemReserva
+from .entidade import Entidade
+from .itemreserva import ItemReserva
+
 
 class Reserva(Entidade):
-    def __init__(self, id_reserva, hospede : Hospede):
-        super().__init__(id_reserva) 
-        self.hospede = hospede 
-        self.itemreserva = [] 
 
-    def adicionarQuarto(self, quarto : Quarto, dias : int):
-        item = itemReserva(quarto, dias)
+    def __init__(self, id_reserva=None):
+        super().__init__(id_reserva)
+        self.itemreserva = []
+
+    def adicionarQuarto(self, id_hospede, numero_quarto, dias):
+        item = ItemReserva(id_hospede, numero_quarto, dias)
         self.itemreserva.append(item)
 
-    def calcularprecoTotal(self):
+    def calcularPrecoTotal(self, dao_quartos):
         total = 0.0
+        quartos = dao_quartos.carregar()
+
         for item in self.itemreserva:
-            total += item.quarto.preco * item.dias 
+            for quarto in quartos:
+                if quarto.numero == item.numero_quarto:
+                    total += float(quarto.preco) * item.dias
+                    break
+
         return total
 
+    def calcularTotalDiarias(self):
+        return sum(item.dias for item in self.itemreserva)
+
     def __str__(self):
-        total_diarias = sum(item.dias for item in self.itemreserva)
-        preco_total = self.calcularprecoTotal()
-        
         return f'''
         ID RESERVA: {self.id}
-        HOSPEDE: {self.hospede.nome}
-        TOTAL DE DIÁRIAS: {total_diarias}
-        PREÇO TOTAL: R${preco_total:.2f}
+        TOTAL DE DIÁRIAS: {self.calcularTotalDiarias()}
         '''

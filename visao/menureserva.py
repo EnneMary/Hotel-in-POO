@@ -5,7 +5,7 @@ from modelo.reserva import Reserva
 from dados.persistence_exception import PersistenceException
 
 
-def _chave_ordenacao(valor: str):
+def tipo(valor: str):
     texto = str(valor).strip()
     try:
         return (0, float(texto.replace("R$", "").replace(",", ".").strip()))
@@ -13,13 +13,13 @@ def _chave_ordenacao(valor: str):
         return (1, texto.lower())
 
 
-def _habilitar_ordenacao(tabela: ttk.Treeview, colunas: tuple[str, ...]):
+def ordenatabela(tabela: ttk.Treeview, colunas: tuple[str, ...]):
     estados = {col: False for col in colunas}
 
     def ordenar(col: str):
         reverso = estados[col]
         itens = [(tabela.set(item, col), item) for item in tabela.get_children("")]
-        itens.sort(key=lambda par: _chave_ordenacao(par[0]), reverse=reverso)
+        itens.sort(key=lambda par: tipo(par[0]), reverse=reverso)
 
         for indice, (_, item) in enumerate(itens):
             tabela.move(item, "", indice)
@@ -30,11 +30,11 @@ def _habilitar_ordenacao(tabela: ttk.Treeview, colunas: tuple[str, ...]):
         tabela.heading(col, command=lambda c=col: ordenar(c))
 
 
-def Voltar(tela, telaInicial, ao_voltar=None):
+def Voltar(tela, telaInicial, atualizaTabela=None):
     tela.pack_forget()
     telaInicial.pack(fill="both", expand=True)
-    if ao_voltar:
-        ao_voltar()
+    if atualizaTabela:
+        atualizaTabela()
 
 
 def telacadastro(janela, tela, banco, ao_voltar=None):
@@ -167,7 +167,7 @@ def MenuReserva(janela, MenuPrincipal, banco):
     tabela.column("dias", width=70, anchor="center")
     tabela.column("total", width=100, anchor="center")
     tabela.pack(fill="both", expand=True)
-    _habilitar_ordenacao(tabela, colunas)
+    ordenatabela(tabela, colunas)
 
     def pesquisar():
         for item in tabela.get_children():
@@ -205,11 +205,7 @@ def MenuReserva(janela, MenuPrincipal, banco):
                 total = 0.0
 
             if termo in str(reserva.id).lower() or termo in nome_hospede.lower():
-                tabela.insert(
-                    "",
-                    "end",
-                    values=(reserva.id, nome_hospede, numeros_quartos, dias, f"R$ {total:.2f}"),
-                )
+                tabela.insert("","end",values=(reserva.id, nome_hospede, numeros_quartos, dias, f"R$ {total:.2f}"))
 
     def atualizar():
         selecionado = tabela.selection()
@@ -264,62 +260,17 @@ def MenuReserva(janela, MenuPrincipal, banco):
 
     pesquisar()
 
-    botaoCadastrar = ctk.CTkButton(
-        FrameBotoes,
-        text="Cadastrar",
-        width=145,
-        height=38,
-        corner_radius=8,
-        fg_color="#4b3c29",
-        hover_color="#72583d",
-        command=lambda: telacadastro(janela, telaPrincipal, banco, pesquisar),
-    )
+    botaoCadastrar = ctk.CTkButton(FrameBotoes,text="Cadastrar",width=145,height=38,corner_radius=8,fg_color="#4b3c29",hover_color="#72583d",command=lambda: telacadastro(janela, telaPrincipal, banco, pesquisar))
     botaoCadastrar.pack(side="top", pady=8)
 
-    botaoPesquisar = ctk.CTkButton(
-        FrameBotoes,
-        text="Pesquisar",
-        width=145,
-        height=38,
-        corner_radius=8,
-        fg_color="#4b3c29",
-        hover_color="#72583d",
-        command=pesquisar,
-    )
+    botaoPesquisar = ctk.CTkButton(FrameBotoes,text="Pesquisar",width=145,height=38,corner_radius=8,fg_color="#4b3c29",hover_color="#72583d",command=pesquisar)
     botaoPesquisar.pack(side="top", pady=8)
 
-    botaoAtualizar = ctk.CTkButton(
-        FrameBotoes,
-        text="Atualizar",
-        width=145,
-        height=38,
-        corner_radius=8,
-        fg_color="#4b3c29",
-        hover_color="#72583d",
-        command=atualizar,
-    )
+    botaoAtualizar = ctk.CTkButton(FrameBotoes,text="Atualizar",width=145,height=38,corner_radius=8,fg_color="#4b3c29",hover_color="#72583d",command=atualizar)
     botaoAtualizar.pack(side="top", pady=8)
 
-    botaoApagar = ctk.CTkButton(
-        FrameBotoes,
-        text="Apagar",
-        width=145,
-        height=38,
-        corner_radius=8,
-        fg_color="#4b3c29",
-        hover_color="#72583d",
-        command=apagar,
-    )
+    botaoApagar = ctk.CTkButton(FrameBotoes,text="Apagar",width=145,height=38,corner_radius=8,fg_color="#4b3c29",hover_color="#72583d",command=apagar)
     botaoApagar.pack(side="top", pady=8)
 
-    voltar = ctk.CTkButton(
-        FrameBotoes,
-        text="Voltar",
-        width=140,
-        height=35,
-        corner_radius=8,
-        fg_color="#72583d",
-        hover_color="#4b3c29",
-        command=lambda: Voltar(telaPrincipal, MenuPrincipal),
-    )
+    voltar = ctk.CTkButton(FrameBotoes, text="Voltar",width=140,height=35,corner_radius=8,fg_color="#72583d",hover_color="#4b3c29",command=lambda: Voltar(telaPrincipal, MenuPrincipal))
     voltar.pack(side="top", pady=5)

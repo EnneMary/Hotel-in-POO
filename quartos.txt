@@ -1,3 +1,5 @@
-QUARTO;1;12;2 Camas de Casal;200.0;False
+QUARTO;1;12;2 Camas de Casal;200.0;True
 QUARTO;2;15;1 Cama de solteiro;80.0;True
 QUARTO;5;6;2 cama solteiro;100.0;True
+QUARTO;6;5;1 Cama de casal;120.0;True
+QUARTO;7;10;1 Cama de Solteiro;200.0;True

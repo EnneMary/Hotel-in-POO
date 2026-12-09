@@ -11,13 +11,13 @@ def TelaPrincipal():
     janela.title("Hotel")
     janela.geometry("600x400")
 
-    tela1 = tk.Frame(janela, bg="#4b3c29")
-    tela1.pack(fill="both", expand=True)
+    FundoMarrom = tk.Frame(janela, bg="#4b3c29")
+    FundoMarrom.pack(fill="both", expand=True)
 
-    menu_branco = tk.Frame(tela1, bg="#f7ecde")
+    menu_branco = tk.Frame(FundoMarrom, bg="#f7ecde")
     menu_branco.place(relx=0, rely=0, width=200, relwidth=0.1, relheight=1, anchor="nw")
 
-    texto = tk.Label( tela1,text="Bem vindo ao Hotel!",bg="#4b3c29",font=("Arial", 20, "italic", "bold"),fg="#f7ecde",padx=20,pady=10)
+    texto = tk.Label(FundoMarrom,text="Bem vindo ao Hotel!",bg="#4b3c29",font=("Arial", 20, "italic", "bold"),fg="#f7ecde",padx=20,pady=10)
     texto.place(relx=0.45, rely=0.8, anchor="nw")
 
     def AcaoFechar():
@@ -30,13 +30,13 @@ def TelaPrincipal():
         janela.destroy()
 
     def ConfigHospedes():
-        menuhospede.MenuHospede(janela, tela1, banco)
+        menuhospede.MenuHospede(janela, FundoMarrom, banco)
 
     def ConfigQuartos():
-        menuquarto.MenuQuarto(janela, tela1, banco)
+        menuquarto.MenuQuarto(janela, FundoMarrom, banco)
 
     def ConfigReservas():
-        menureserva.MenuReserva(janela, tela1, banco)
+        menureserva.MenuReserva(janela, FundoMarrom, banco)
 
     botao_h = tk.Button(menu_branco,text="Hospede",command=ConfigHospedes,bg="#f7ecde",font=("Arial", 10, "bold"), padx=70, pady=20,)
     botao_h.place(relx=0.1, rely=0.3, anchor="w")

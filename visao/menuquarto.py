@@ -5,7 +5,7 @@ from modelo.quarto import Quarto
 from dados.persistence_exception import PersistenceException
 
 
-def _chave_ordenacao(valor: str):
+def tipo(valor: str):
     texto = str(valor).strip()
     try:
         return (0, float(texto.replace("R$", "").replace(",", ".").strip()))
@@ -13,13 +13,13 @@ def _chave_ordenacao(valor: str):
         return (1, texto.lower())
 
 
-def _habilitar_ordenacao(tabela: ttk.Treeview, colunas: tuple[str, ...]):
+def ordenaTabela(tabela: ttk.Treeview, colunas: tuple[str, ...]):
     estados = {col: False for col in colunas}
 
     def ordenar(col: str):
         reverso = estados[col]
         itens = [(tabela.set(item, col), item) for item in tabela.get_children("")]
-        itens.sort(key=lambda par: _chave_ordenacao(par[0]), reverse=reverso)
+        itens.sort(key=lambda par: tipo(par[0]), reverse=reverso)
 
         for indice, (_, item) in enumerate(itens):
             tabela.move(item, "", indice)
@@ -37,7 +37,7 @@ def Voltar(tela, telaInicial, ao_voltar=None):
         ao_voltar()
 
 
-def _validar_campos_quarto(numero_str: str, tipo: str, preco_str: str, ocupado_str: str):
+def verificaCampos(numero_str: str, tipo: str, preco_str: str, ocupado_str: str):
     if not numero_str or not tipo or not preco_str or not ocupado_str:
         raise ValueError("Preencha todos os campos!")
 
@@ -104,12 +104,7 @@ def telacadastro(janela, tela, banco, ao_voltar=None):
 
     def criarQuarto():
         try:
-            numero, tipo, preco, status = _validar_campos_quarto(
-                inputNumero.get().strip(),
-                inputDescricao.get().strip(),
-                inputPreco.get().strip(),
-                inputOcupado.get().strip(),
-            )
+            numero, tipo, preco, status = verificaCampos(inputNumero.get().strip(), inputDescricao.get().strip(), inputPreco.get().strip(), inputOcupado.get().strip())
             novoQuarto = Quarto(None, numero, tipo, preco, status)
             banco.quartos.salvar(novoQuarto)
             messagebox.showinfo("Sucesso", "Quarto cadastrado!")
@@ -117,29 +112,10 @@ def telacadastro(janela, tela, banco, ao_voltar=None):
         except (ValueError, PersistenceException) as erro:
             messagebox.showerror("Erro", str(erro))
 
-    cadastro = ctk.CTkButton(
-        telaCadastro,
-        text="Cadastrar",
-        font=("Arial", 12, "bold"),
-        fg_color="#f7ecde",
-        text_color="#4b3c29",
-        hover_color="#e8d9c5",
-        width=150,
-        height=35,
-        command=criarQuarto,
-    )
+    cadastro = ctk.CTkButton(telaCadastro, text="Cadastrar", font=("Arial", 12, "bold"), fg_color="#f7ecde", text_color="#4b3c29",hover_color="#e8d9c5",width=150, height=35,command=criarQuarto)
     cadastro.place(relx=0.5, rely=0.8, anchor="center")
 
-    voltar = ctk.CTkButton(
-        telaCadastro,
-        text="Voltar",
-        font=("Arial", 12, "bold"),
-        fg_color="#f7ecde",
-        text_color="#4b3c29",
-        width=150,
-        height=35,
-        command=lambda: Voltar(telaCadastro, tela, ao_voltar),
-    )
+    voltar = ctk.CTkButton( telaCadastro, text="Voltar", font=("Arial", 12, "bold"), fg_color="#f7ecde", text_color="#4b3c29",width=150, height=35, command=lambda: Voltar(telaCadastro, tela, ao_voltar))
     voltar.place(relx=0.5, rely=0.9, anchor="center")
 
 
@@ -183,12 +159,7 @@ def TelaAtualizar(janela, tela, banco, quarto, atualizarTabela):
 
     def atualizar():
         try:
-            numero, tipo, preco, status = _validar_campos_quarto(
-                inputNumero.get().strip(),
-                inputDescricao.get().strip(),
-                inputPreco.get().strip(),
-                inputOcupado.get().strip(),
-            )
+            numero, tipo, preco, status = verificaCampos( inputNumero.get().strip(), inputDescricao.get().strip(), inputPreco.get().strip(), inputOcupado.get().strip())
             novoQuarto = Quarto(quarto.id, numero, tipo, preco, status)
             banco.quartos.atualizar(novoQuarto)
             messagebox.showinfo("Sucesso", "Quarto atualizado!")
@@ -249,7 +220,7 @@ def MenuQuarto(janela, MenuPrincipal, banco):
     tabela.column("ocupado", width=90, anchor="center")
 
     tabela.pack(fill="both", expand=True)
-    _habilitar_ordenacao(tabela, colunas)
+    ordenaTabela(tabela, colunas)
 
     def pesquisar():
         termo = entrada.get().strip().lower()
@@ -263,17 +234,8 @@ def MenuQuarto(janela, MenuPrincipal, banco):
 
         for quarto in quartos:
             status = "Ocupado" if quarto.ocupado else "Livre"
-            if (
-                termo in str(quarto.id).lower()
-                or termo in str(quarto.numero).lower()
-                or termo in str(quarto.tipo).lower()
-                or termo in status.lower()
-            ):
-                tabela.insert(
-                    "",
-                    "end",
-                    values=(quarto.id, quarto.numero, quarto.tipo, f"R$ {float(quarto.preco):.2f}", status),
-                )
+            if (termo in str(quarto.id).lower()or termo in str(quarto.numero).lower() or termo in str(quarto.tipo).lower() or termo in status.lower()):
+                tabela.insert( "", "end",values=(quarto.id, quarto.numero, quarto.tipo, f"R$ {float(quarto.preco):.2f}", status),)
 
     def atualizar():
         selecionado = tabela.selection()
@@ -307,62 +269,17 @@ def MenuQuarto(janela, MenuPrincipal, banco):
 
     pesquisar()
 
-    botaoCadastrar = ctk.CTkButton(
-        FrameBotoes,
-        text="Cadastrar",
-        width=145,
-        height=38,
-        corner_radius=8,
-        fg_color="#4b3c29",
-        hover_color="#72583d",
-        command=lambda: telacadastro(janela, telaPrincipal, banco, pesquisar),
-    )
+    botaoCadastrar = ctk.CTkButton(FrameBotoes,text="Cadastrar",  width=145, height=38, corner_radius=8,fg_color="#4b3c29",hover_color="#72583d", command=lambda: telacadastro(janela, telaPrincipal, banco, pesquisar))
     botaoCadastrar.pack(side="top", pady=8)
 
-    botaoPesquisar = ctk.CTkButton(
-        FrameBotoes,
-        text="Pesquisar",
-        width=145,
-        height=38,
-        corner_radius=8,
-        fg_color="#4b3c29",
-        hover_color="#72583d",
-        command=pesquisar,
-    )
+    botaoPesquisar = ctk.CTkButton(FrameBotoes,text="Pesquisar", width=145,height=38, corner_radius=8,fg_color="#4b3c29", hover_color="#72583d", command=pesquisar)
     botaoPesquisar.pack(side="top", pady=8)
 
-    botaoAtualizar = ctk.CTkButton(
-        FrameBotoes,
-        text="Atualizar",
-        width=145,
-        height=38,
-        corner_radius=8,
-        fg_color="#4b3c29",
-        hover_color="#72583d",
-        command=atualizar,
-    )
+    botaoAtualizar = ctk.CTkButton( FrameBotoes, text="Atualizar", width=145, height=38,corner_radius=8,fg_color="#4b3c29",hover_color="#72583d", command=atualizar)
     botaoAtualizar.pack(side="top", pady=8)
 
-    botaoApagar = ctk.CTkButton(
-        FrameBotoes,
-        text="Apagar",
-        width=145,
-        height=38,
-        corner_radius=8,
-        fg_color="#4b3c29",
-        hover_color="#72583d",
-        command=apagar,
-    )
+    botaoApagar = ctk.CTkButton(FrameBotoes, text="Apagar", width=145, height=38, corner_radius=8, fg_color="#4b3c29", hover_color="#72583d", command=apagar)
     botaoApagar.pack(side="top", pady=8)
 
-    voltar = ctk.CTkButton(
-        FrameBotoes,
-        text="Voltar",
-        width=140,
-        height=35,
-        corner_radius=8,
-        fg_color="#72583d",
-        hover_color="#4b3c29",
-        command=lambda: Voltar(telaPrincipal, MenuPrincipal),
-    )
+    voltar = ctk.CTkButton(FrameBotoes,text="Voltar", width=140, height=35,  corner_radius=8,fg_color="#72583d", hover_color="#4b3c29",command=lambda: Voltar(telaPrincipal, MenuPrincipal))
     voltar.pack(side="top", pady=5)

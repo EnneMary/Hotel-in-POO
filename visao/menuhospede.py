@@ -5,7 +5,7 @@ from modelo.hospede import Hospede
 from dados.persistence_exception import PersistenceException
 
 
-def ordenacao(valor: str):
+def tipo(valor: str):
     texto = str(valor).strip()
     try:
         return (0, float(texto.replace("R$", "").replace(",", ".").strip()))
@@ -14,14 +14,14 @@ def ordenacao(valor: str):
 
 
 def ordenaTabela(tabela: ttk.Treeview, colunas: tuple[str, ...]):
-    estados = {col: False for col in colunas}
+    estados = {col: False for col in colunas} #pra eu saber se eu devo ordenar por crescente ou descrescente
 
     def ordenar(col: str):
         reverso = estados[col]
-        itens = [(tabela.set(item, col), item) for item in tabela.get_children("")]
-        itens.sort(key=lambda par: ordenacao(par[0]), reverse=reverso)
+        itens = [(tabela.set(item, col), item) for item in tabela.get_children("")] #pegas os itens da tabela 
+        itens.sort(key=lambda par: tipo(par[0]), reverse=reverso)
 
-        for indice, (_, item) in enumerate(itens):
+        for indice, (_, item) in enumerate(itens): #Enumerate retorna indice e o item
             tabela.move(item, "", indice)
 
         estados[col] = not reverso
@@ -40,7 +40,7 @@ def Voltar(tela, telaInicial, ao_voltar=None):
 def verificarCampos(nome: str, cpf: str, idade_str: str):
     if not nome or not cpf or not idade_str:
         raise ValueError("Preencha todos os campos!")
-    def validar_cpf_11_digitos(cpf_str: str) -> str:
+    def ValidaCpf(cpf_str: str) -> str:
        # Remove pontos, traços e espaços comuns na digitação
        cpf_limpo = cpf_str.strip().replace(".", "").replace("-", "")
        if not cpf_limpo.isdigit() or len(cpf_limpo) != 11:
@@ -60,7 +60,7 @@ def verificarCampos(nome: str, cpf: str, idade_str: str):
     if idade < 0 or idade > 130:
         raise ValueError("Informe uma idade válida (entre 0 e 130).")
 
-    validar_cpf_11_digitos(cpf)
+    ValidaCpf(cpf)
     return nome, cpf, idade
 
 
@@ -171,24 +171,18 @@ def MenuHospede(janela, MenuPrincipal, banco):
 
     telaPrincipal = tk.Frame(janela, bg="#4b3c29")
     telaPrincipal.pack(fill="both", expand=True, padx=10, pady=10)
-
     FrameBotoes = ctk.CTkFrame(telaPrincipal, corner_radius=15, fg_color="#f7ecde", width=180)
     FrameBotoes.pack(side="left", fill="y", padx=(0, 10))
     FrameBotoes.pack_propagate(False)
-
     titulo = ctk.CTkLabel(FrameBotoes, text="HÓSPEDES", font=("Arial", 20, "bold"), text_color="#4b3c29")
     titulo.pack(pady=(30, 25))
-
     FramePesquisa = ctk.CTkFrame(telaPrincipal, corner_radius=15, fg_color="white")
     FramePesquisa.pack(side="right", fill="both", expand=True)
-
     tituloPesquisa = ctk.CTkLabel(FramePesquisa, text="Gerenciamento de hóspedes", font=("Arial", 22, "bold"), text_color="#4b3c29")
     tituloPesquisa.pack(pady=(20, 15))
-
     entrada = ctk.CTkEntry(FramePesquisa, placeholder_text="Digite ID, nome ou CPF...", width=300, height=35)
     entrada.pack(pady=5)
     entrada.bind("<Return>", lambda event: pesquisar())
-
     FrameTabela = ctk.CTkFrame(FramePesquisa, fg_color="transparent")
     FrameTabela.pack(fill="both", expand=True, padx=20, pady=15)
 
@@ -198,7 +192,6 @@ def MenuHospede(janela, MenuPrincipal, banco):
     tabela.heading("nome", text="Nome")
     tabela.heading("cpf", text="CPF")
     tabela.heading("idade", text="Idade")
-
     tabela.column("id", width=40, anchor="center")
     tabela.column("nome", width=180)
     tabela.column("cpf", width=130, anchor="center")
